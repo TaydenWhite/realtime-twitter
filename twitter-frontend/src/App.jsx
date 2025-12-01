@@ -1,52 +1,81 @@
-// src/App.jsx
 import React, { useState, useEffect } from 'react';
 import io from 'socket.io-client';
-import './App.css'; // We'll add some basic styles
+import './App.css';
 
-// Connect to your backend server
-const socket = io('http://localhost:3001');
+// Get API URL from Hugo-injected global variable, or fallback to localhost/env
+const API_URL = window.RUBIKS_API_URL || import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
 function App() {
-  // Store tweets in state
   const [tweets, setTweets] = useState([]);
+  const [connected, setConnected] = useState(false);
 
-  // This useEffect hook runs once when the component mounts
   useEffect(() => {
-    // Listen for 'tweet' events from the backend
-    socket.on('tweet', (tweet) => {
-      // The 'tweet' object has 'data' (the tweet) and 'includes' (user info)
-      const newTweet = { ...tweet.data, user: tweet.includes.users[0] };
+    const socket = io(API_URL);
 
-      // Add new tweets to the *start* of the list
-      setTweets(currentTweets => [newTweet, ...currentTweets]);
+    socket.on('connect', () => {
+      setConnected(true);
+      console.log('Connected to stream backend');
     });
 
-    // Clean up the socket connection when the component unmounts
-    return () => {
-      socket.disconnect();
+    socket.on('disconnect', () => {
+      setConnected(false);
+      console.log('Disconnected from stream backend');
+    });
+
+    socket.on('tweet', (tweet) => {
+      const newTweet = { ...tweet.data, user: tweet.includes.users[0] };
+      setTweets(currentTweets => [newTweet, ...currentTweets]);
+    });
+    
+    return () => { 
+      socket.disconnect(); 
     };
-  }, []); // The empty array [] means this effect runs only once
+  }, []);
 
   return (
     <div className="App">
-      <h1>Real-Time Twitter Stream</h1>
-      <div className="tweet-list">
-        {tweets.map((tweet) => (
-          <Tweet key={tweet.id} tweet={tweet} />
-        ))}
+      <header className="stream-header">
+        <h3>Real-Time Rubik's Cube Stream</h3>
+        <div className={`status-indicator ${connected ? 'connected' : 'disconnected'}`}>
+          <span className="status-dot"></span>
+          {connected ? 'Live' : 'Connecting...'}
+        </div>
+      </header>
+      
+      <div className="tweet-container">
+        {tweets.length === 0 ? (
+          <div className="empty-state">
+            <p>Waiting for new tweets...</p>
+            <small>Listening for "Rubik's Cube", "GAN 365", etc.</small>
+          </div>
+        ) : (
+          <div className="tweet-list">
+            {tweets.map((tweet) => (
+              <Tweet key={tweet.id} tweet={tweet} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-// A simple component to render a single tweet
 function Tweet({ tweet }) {
   return (
-    <div className="tweet">
-      <img src={tweet.user.profile_image_url} alt={`${tweet.user.name}'s avatar`} />
-      <div className="tweet-content">
-        <strong>{tweet.user.name}</strong>
-        <span className="username">@{tweet.user.username}</span>
+    <div className="tweet-card">
+      <div className="tweet-header">
+        <img 
+          src={tweet.user?.profile_image_url} 
+          alt={tweet.user?.name} 
+          className="user-avatar"
+          onError={(e) => {e.target.style.display='none'}} // Hide broken images
+        />
+        <div className="user-info">
+          <span className="name">{tweet.user?.name}</span>
+          <span className="username">@{tweet.user?.username}</span>
+        </div>
+      </div>
+      <div className="tweet-body">
         <p>{tweet.text}</p>
       </div>
     </div>

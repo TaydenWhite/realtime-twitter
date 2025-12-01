@@ -7,14 +7,26 @@ const { TwitterApi } = require('twitter-api-v2');
 
 const app = express();
 const server = http.createServer(app);
+
+// Health check endpoint for deployment platforms
+app.get('/health', (req, res) => {
+  res.status(200).send('OK');
+});
+
 // Attach socket.io to the server, allowing CORS for your React app
 const io = new Server(server, {
   cors: {
-    origin: "http://localhost:3000", // Your React app's URL
+    origin: [
+      "http://localhost:3000", // Local development
+      "http://localhost:5173", // Vite local development
+      "http://localhost:1313", // Hugo local development
+      "https://taydenwhite.github.io" // Production frontend
+    ],
+    methods: ["GET", "POST"]
   }
 });
 
-const PORT = 3001; // Port for your backend
+const PORT = process.env.PORT || 3001; // Port for your backend
 const twitterClient = new TwitterApi(process.env.TWITTER_BEARER_TOKEN);
 
 // This is the rule for the stream
